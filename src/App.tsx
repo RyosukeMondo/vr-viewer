@@ -59,8 +59,8 @@ function App() {
   }
 
   return (
-    <div style={{ height: '100vh', width: '100vw', display: 'grid', gridTemplateRows: 'auto 1fr' }}>
-      <header style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 8, background: '#111', color: '#eee' }}>
+    <div className="app-root">
+      <header style={{ height: 56, display: 'flex', gap: 12, alignItems: 'center', padding: 8, boxSizing: 'border-box', background: '#111', color: '#eee' }}>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span>Load models:</span>
           <input type="file" accept={accept} multiple onChange={e => handleFiles(e.target.files)} />
@@ -86,7 +86,7 @@ function App() {
         </div>
       </header>
 
-      <main>
+      <main className="canvas-wrap">
         <Scene items={items} selectedId={selectedId} mode={mode} />
       </main>
     </div>

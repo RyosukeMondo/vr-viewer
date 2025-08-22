@@ -41,7 +41,7 @@ function InnerScene({ items, selectedId, mode }: InnerProps) {
     camera.position.set(2, 2, 4);
     if (controlsRef.current) {
       controlsRef.current.enabled = !frozen;
-      controlsRef.current.enableDamping = false;
+      controlsRef.current.enableDamping = true;
       controlsRef.current.target.set(0, 0, 0);
       controlsRef.current.update();
       if (typeof controlsRef.current.saveState === 'function') controlsRef.current.saveState();
@@ -53,7 +53,6 @@ function InnerScene({ items, selectedId, mode }: InnerProps) {
   const toggleFreeze = () => {
     const next = !frozen;
     setFrozen(next);
-    lockRef.current = next ? true : lockRef.current; // re-lock when freezing
     if (controlsRef.current) controlsRef.current.enabled = !next;
     console.log(`[Action] ${next ? 'Freeze' : 'Unfreeze'}`);
     invalidate();
@@ -81,16 +80,16 @@ function InnerScene({ items, selectedId, mode }: InnerProps) {
         ref={controlsRef}
         makeDefault
         enabled={!isTransforming}
-        enableDamping={false}
-        dampingFactor={0.05}
+        enableDamping
+        dampingFactor={0.06}
         rotateSpeed={0.9}
         zoomSpeed={1.0}
         panSpeed={0.9}
         autoRotate={false}
-        enableZoom={false}
-        enablePan={false}
-        minDistance={0.2}
-        maxDistance={100}
+        enableZoom
+        enablePan
+        minDistance={1}
+        maxDistance={20}
         minPolarAngle={0.01}
         maxPolarAngle={Math.PI - 0.01}
         target={[0, 0, 0]}
@@ -173,6 +172,7 @@ export default function Scene({
         shadows
         frameloop="demand"
         dpr={[1, 1.5]}
+        style={{ background: '#2b2b2b' }}
         camera={{ position: [2, 2, 4], fov: 50, near: 0.1, far: 1000 }}
       >
         <InnerScene items={items} selectedId={selectedId} mode={mode} />
