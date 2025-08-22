@@ -16,6 +16,7 @@ type InnerProps = {
 
 function InnerScene({ items, selectedId, mode }: InnerProps) {
   const [isTransforming, setIsTransforming] = useState(false);
+  const [frozen, setFrozen] = useState(false);
   const demo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   const demoMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#4CC9F0' }), []);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
@@ -39,13 +40,22 @@ function InnerScene({ items, selectedId, mode }: InnerProps) {
   const resetView = () => {
     camera.position.set(2, 2, 4);
     if (controlsRef.current) {
-      controlsRef.current.enabled = true;
+      controlsRef.current.enabled = !frozen;
       controlsRef.current.enableDamping = false;
       controlsRef.current.target.set(0, 0, 0);
       controlsRef.current.update();
       if (typeof controlsRef.current.saveState === 'function') controlsRef.current.saveState();
     }
     console.log('[Action] Reset View');
+    invalidate();
+  };
+
+  const toggleFreeze = () => {
+    const next = !frozen;
+    setFrozen(next);
+    lockRef.current = next ? true : lockRef.current; // re-lock when freezing
+    if (controlsRef.current) controlsRef.current.enabled = !next;
+    console.log(`[Action] ${next ? 'Freeze' : 'Unfreeze'}`);
     invalidate();
   };
 
@@ -99,6 +109,13 @@ function InnerScene({ items, selectedId, mode }: InnerProps) {
           >
             Reset View
           </button>
+          <button
+            type="button"
+            onClick={toggleFreeze}
+            style={{ marginLeft: 8, padding: '6px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #ccc', background: frozen ? '#eee' : '#fff' }}
+          >
+            {frozen ? 'Unfreeze' : 'Freeze'}
+          </button>
         </div>
       </Html>
 
@@ -112,6 +129,7 @@ function InnerScene({ items, selectedId, mode }: InnerProps) {
         {items.length === 0 ? (
           <TransformControls
             mode={mode}
+            size={0.9}
             onMouseDown={() => { setIsTransforming(true); console.log('[Gizmo] start'); }}
             onMouseUp={() => { setIsTransforming(false); console.log('[Gizmo] end'); invalidate(); }}
           >
@@ -124,6 +142,7 @@ function InnerScene({ items, selectedId, mode }: InnerProps) {
               <TransformControls
                 key={item.id}
                 mode={mode}
+                size={0.9}
                 onMouseDown={() => { setIsTransforming(true); console.log('[Gizmo] start'); }}
                 onMouseUp={() => { setIsTransforming(false); console.log('[Gizmo] end'); invalidate(); }}
               >
