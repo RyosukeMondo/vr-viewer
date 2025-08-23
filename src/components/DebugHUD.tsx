@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -7,6 +7,7 @@ export default function DebugHUD() {
   const { camera, size } = useThree()
   const [fps, setFps] = useState(0)
   const emaRef = useRef<number | null>(null)
+  const [distance, setDistance] = useState(0)
 
   useFrame((_, dt) => {
     const currentFps = dt > 0 ? 1 / dt : 0
@@ -17,11 +18,12 @@ export default function DebugHUD() {
       emaRef.current = emaRef.current * 0.8 + currentFps * 0.2
     }
     setFps(emaRef.current)
+    // Update distance to origin
+    const d = (camera.position as THREE.Vector3).length()
+    setDistance(d)
   })
 
   const camPos = camera.position as THREE.Vector3
-  const dist = useMemo(() => new THREE.Vector3(), [])
-  const distance = dist.copy(camPos).distanceTo(new THREE.Vector3(0, 0, 0))
 
   return (
     <Html prepend fullscreen transform={false} style={{ pointerEvents: 'none' }}>

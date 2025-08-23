@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, Component, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, TransformControls } from '@react-three/drei';
+import { OrbitControls, TransformControls, useProgress, Html } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import Model from './Model';
@@ -26,6 +26,7 @@ type InnerProps = {
 function Loading() {
   // local rotating torus
   const ref = useRef<THREE.Mesh>(null)
+  const { progress } = useProgress()
   useFrame((_, dt) => {
     if (ref.current) ref.current.rotation.y += dt * 2.0
   })
@@ -35,6 +36,20 @@ function Loading() {
         <torusGeometry args={[0.25, 0.05, 12, 24]} />
         <meshStandardMaterial color="#ffffff" emissive="#999999" />
       </mesh>
+      {/* Progress text overlay */}
+      <Html center style={{ pointerEvents: 'none' }}>
+        <div style={{
+          background: 'rgba(0,0,0,0.55)',
+          color: '#fff',
+          padding: '4px 8px',
+          borderRadius: 4,
+          border: '1px solid #555',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+          fontSize: 12,
+        }}>
+          {Math.round(progress)}%
+        </div>
+      </Html>
     </group>
   );
 }

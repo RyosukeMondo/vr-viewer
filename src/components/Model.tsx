@@ -35,6 +35,9 @@ function GLBModel({ url }: { url: string }) {
   const gltf = useGLTF(url);
   const scene = useMemo(() => applyShadows(gltf.scene.clone()), [gltf]);
   const { center, scale } = useMemo(() => computeCenterAndScale(scene), [scene]);
+  useEffect(() => {
+    try { window.dispatchEvent(new CustomEvent('model-loaded', { detail: { type: 'glb', url } })); } catch { /* noop */ }
+  }, [scene, url]);
   return (
     <group position={[-center.x, -center.y, -center.z]} scale={[scale, scale, scale]}>
       <primitive object={scene} />
@@ -73,6 +76,9 @@ function OBJModel({ url }: { url: string }) {
   }) as THREE.Group;
   const scene = useMemo(() => applyShadows(object.clone()), [object]);
   const { center, scale } = useMemo(() => computeCenterAndScale(scene), [scene]);
+  useEffect(() => {
+    try { window.dispatchEvent(new CustomEvent('model-loaded', { detail: { type: 'obj', url } })); } catch { /* noop */ }
+  }, [scene, url]);
   return (
     <group position={[-center.x, -center.y, -center.z]} scale={[scale, scale, scale]}>
       <primitive object={scene} />
