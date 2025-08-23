@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useLoader } from '@react-three/fiber';
-import { OBJLoader } from 'three-stdlib';
+import { OBJLoader, MTLLoader } from 'three-stdlib';
 import * as THREE from 'three';
 
 export type ModelProps = {
@@ -42,9 +42,35 @@ function GLBModel({ url }: { url: string }) {
   );
 }
 
+type MaterialCreatorLike = { preload?: () => void };
+
 function OBJModel({ url }: { url: string }) {
-  // Load OBJ without MTL for now (simple shading). GLB is recommended for full materials.
-  const object = useLoader(OBJLoader, url) as THREE.Group;
+  // Resolve paired MTL url from the global map (set in App when loading blobs).
+  // Minimal valid MTL content to keep the loader happy when no .mtl is present
+  const emptyMtlUrl = useMemo(() => 'data:text/plain,newmtl%20default', []);
+  const mtlUrl = useMemo(() => {
+    try {
+      // Access the out-of-band mapping created on load for blob URLs
+      const map: Map<string, string> | undefined = (window as unknown as { __OBJ_MTL_MAP__?: Map<string, string> }).__OBJ_MTL_MAP__;
+      return map?.get(url) ?? emptyMtlUrl;
+    } catch {
+      return emptyMtlUrl;
+    }
+  }, [url, emptyMtlUrl]);
+
+  // Load materials first and preload them
+  const materials = useLoader(MTLLoader, mtlUrl) as unknown as MaterialCreatorLike;
+  useEffect(() => { materials?.preload?.(); }, [materials]);
+
+  // Load OBJ and attach materials via loader extension
+  const object = useLoader(OBJLoader, url, (loader) => {
+    try {
+      const ldr = loader as unknown as { setMaterials?: (m: unknown) => void };
+      ldr.setMaterials?.(materials);
+    } catch {
+      // proceed without materials
+    }
+  }) as THREE.Group;
   const scene = useMemo(() => applyShadows(object.clone()), [object]);
   const { center, scale } = useMemo(() => computeCenterAndScale(scene), [scene]);
   return (
