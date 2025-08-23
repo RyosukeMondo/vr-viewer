@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, Component, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, TransformControls, useProgress, Html } from '@react-three/drei';
+import { OrbitControls, TransformControls, useProgress, Html, Environment } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import Model from './Model';
@@ -12,6 +12,9 @@ export type SceneAPI = {
   resetView: () => void;
   toggleFreeze: () => void;
   toggleXR: () => Promise<void>;
+  toggleLighting: () => void;
+  toggleShadows: () => void;
+  toggleAntialias: () => void;
 };
 
 type InnerProps = {
@@ -20,6 +23,8 @@ type InnerProps = {
   mode: TransformMode;
   registerApi: (api: SceneAPI | null) => void;
   showDebug?: boolean;
+  lightsEnabled: boolean;
+  shadowsEnabled: boolean;
 };
 
 // Minimal loading overlay for model fetch/parse
@@ -78,7 +83,7 @@ class ErrorBoundary extends Component<{ children: ReactNode; onError?: (e: unkno
   }
 }
 
-function InnerScene({ items, selectedId, mode, registerApi, showDebug }: InnerProps) {
+function InnerScene({ items, selectedId, mode, registerApi, showDebug, lightsEnabled, shadowsEnabled }: InnerProps) {
   const [isTransforming, setIsTransforming] = useState(false);
   const [frozen, setFrozen] = useState(false);
   const [isXR, setIsXR] = useState(false);
@@ -183,9 +188,17 @@ function InnerScene({ items, selectedId, mode, registerApi, showDebug }: InnerPr
     }
   }, [gl]);
 
-  // Expose API to parent
+  // Expose API to parent (parent augments with actual toggle implementations)
   useEffect(() => {
-    registerApi({ resetView, toggleFreeze, toggleXR });
+    registerApi({
+      resetView,
+      toggleFreeze,
+      toggleXR,
+      // placeholders; Scene will override with working versions
+      toggleLighting: () => {},
+      toggleShadows: () => {},
+      toggleAntialias: () => {},
+    });
     return () => registerApi(null);
   }, [registerApi, resetView, toggleFreeze, toggleXR]);
 
@@ -203,8 +216,25 @@ function InnerScene({ items, selectedId, mode, registerApi, showDebug }: InnerPr
   return (
     <>
       {/* Lighting */}
-      <ambientLight intensity={0.5} />
-      <pointLight position={[10, 10, 10]} intensity={1} castShadow />
+      {lightsEnabled && (
+        <>
+          {/* Soft sky/ground light */}
+          <hemisphereLight args={[0xffffff, 0x444444, 0.4]} />
+          {/* Key light with shadows */}
+          <directionalLight
+            position={[5, 8, 5]}
+            intensity={1.0}
+            castShadow={shadowsEnabled}
+            shadow-mapSize={[2048, 2048]}
+          />
+          {/* Fill light */}
+          <directionalLight position={[-5, 4, -5]} intensity={0.5} />
+          {/* Low ambient to lift dark areas */}
+          <ambientLight intensity={0.15} />
+          {/* Image-based lighting for PBR materials */}
+          <Environment preset="city" />
+        </>
+      )}
 
       {/* Camera controls (disabled while transforming or XR) */}
       <OrbitControls
@@ -232,7 +262,7 @@ function InnerScene({ items, selectedId, mode, registerApi, showDebug }: InnerPr
       {/* UI overlay removed; controls exposed via SceneAPI */}
 
       {/* Ground */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.75, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.75, 0]} receiveShadow={shadowsEnabled}>
         <planeGeometry args={[20, 20]} />
         <meshStandardMaterial color="#e5e5e5" />
       </mesh>
@@ -245,7 +275,7 @@ function InnerScene({ items, selectedId, mode, registerApi, showDebug }: InnerPr
             onMouseDown={() => { setIsTransforming(true); console.log('[Gizmo] start'); }}
             onMouseUp={() => { setIsTransforming(false); console.log('[Gizmo] end'); invalidate(); }}
           >
-            <mesh geometry={demo} material={demoMat} castShadow position={[0, -0.25, 0]} />
+            <mesh geometry={demo} material={demoMat} castShadow={shadowsEnabled} position={[0, -0.25, 0]} />
           </TransformControls>
         ) : (
           items.map((item) => {
@@ -282,24 +312,63 @@ export default function Scene({
   mode = 'translate',
   onRegisterApi,
   showDebug = false,
+  enableLighting = true,
+  enableShadows = true,
+  enableAntialias = true,
 }: {
   items?: SceneItem[];
   selectedId?: string;
   mode?: TransformMode;
   onRegisterApi?: (api: SceneAPI | null) => void;
   showDebug?: boolean;
+  enableLighting?: boolean;
+  enableShadows?: boolean;
+  enableAntialias?: boolean;
 }) {
+  const [lightsEnabled, setLightsEnabled] = useState<boolean>(enableLighting);
+  const [shadowsEnabled, setShadowsEnabled] = useState<boolean>(enableShadows);
+  const [antialiasEnabled, setAntialiasEnabled] = useState<boolean>(enableAntialias);
+
+  // Combine InnerScene API with Scene-level toggles
+  const innerApiRef = useRef<SceneAPI | null>(null);
+  const publishApi = useCallback(() => {
+    if (!onRegisterApi) return;
+    if (!innerApiRef.current) {
+      onRegisterApi(null);
+      return;
+    }
+    const combined: SceneAPI = {
+      ...innerApiRef.current,
+      toggleLighting: () => setLightsEnabled((v) => !v),
+      toggleShadows: () => setShadowsEnabled((v) => !v),
+      toggleAntialias: () => setAntialiasEnabled((v) => !v),
+    };
+    onRegisterApi(combined);
+  }, [onRegisterApi]);
+
+  useEffect(() => { publishApi(); }, [publishApi, lightsEnabled, shadowsEnabled, antialiasEnabled]);
+
   return (
     <>
       <Canvas
-        shadows
+        key={`aa-${antialiasEnabled ? 'on' : 'off'}`}
+        shadows={shadowsEnabled}
         frameloop="demand"
         dpr={[1, 1.5]}
         style={{ background: '#2b2b2b' }}
         camera={{ position: [2, 2, 4], fov: 50, near: 0.1, far: 1000 }}
+        gl={{ antialias: antialiasEnabled }}
         onCreated={({ gl }) => {
+          const renderer = gl as THREE.WebGLRenderer;
           // Allow XR on the renderer; session is started via the overlay button in InnerScene
-          gl.xr.enabled = true;
+          renderer.xr.enabled = true;
+          // Shadow map follows toggles
+          renderer.shadowMap.enabled = shadowsEnabled;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          // Nicer tonemapping for default look
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.0;
+          // Keep renderer defaults compatible across Three versions
         }}
       >
         <InnerScene
@@ -307,9 +376,12 @@ export default function Scene({
           selectedId={selectedId}
           mode={mode}
           registerApi={(api) => {
-            if (typeof onRegisterApi === 'function') onRegisterApi(api);
+            innerApiRef.current = api;
+            publishApi();
           }}
           showDebug={showDebug}
+          lightsEnabled={lightsEnabled}
+          shadowsEnabled={shadowsEnabled}
         />
       </Canvas>
     </>

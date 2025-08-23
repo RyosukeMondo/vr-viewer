@@ -20,6 +20,9 @@ function App() {
   const [xrUI, setXrUI] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [showDebug, setShowDebug] = useState(false)
+  const [lightingUI, setLightingUI] = useState(true)
+  const [shadowsUI, setShadowsUI] = useState(true)
+  const [aaUI, setAaUI] = useState(true)
 
   const accept = MODEL_ACCEPT
 
@@ -81,6 +84,12 @@ function App() {
         xrUI={xrUI}
         onToggleXR={async () => { await sceneApiRef.current?.toggleXR() }}
         onResetView={() => sceneApiRef.current?.resetView()}
+        lightingUI={lightingUI}
+        onToggleLighting={() => { sceneApiRef.current?.toggleLighting(); setLightingUI(v => !v) }}
+        shadowsUI={shadowsUI}
+        onToggleShadows={() => { sceneApiRef.current?.toggleShadows(); setShadowsUI(v => !v) }}
+        aaUI={aaUI}
+        onToggleAntialias={() => { sceneApiRef.current?.toggleAntialias(); setAaUI(v => !v) }}
       />
 
       <main className="canvas-wrap" {...bind} style={{ position: 'relative' }}>
@@ -90,6 +99,9 @@ function App() {
           mode={mode}
           onRegisterApi={(api) => { sceneApiRef.current = api }}
           showDebug={showDebug}
+          enableLighting={lightingUI}
+          enableShadows={shadowsUI}
+          enableAntialias={aaUI}
         />
 
         {dragOver && (
